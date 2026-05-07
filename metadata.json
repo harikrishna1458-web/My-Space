@@ -1,0 +1,5 @@
+{
+  "name": "ClassFlow: Attendance & Exam Manager",
+  "description": "A comprehensive attendance recorder, student data manager, and exam scheduler for classes up to 100 students.",
+  "requestFramePermissions": []
+}

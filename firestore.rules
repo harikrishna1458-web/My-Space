@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: students
+    // Fields:
+    //   - name: string (required)
+    //   - rollNumber: string (required)
+    //   - email: string (optional, email format)
+    //   - phone: string (optional)
+    //   - gender: string (optional, enum: Male, Female, Other)
+    //
+    // Collection: attendance
+    // Fields:
+    //   - studentId: string (required)
+    //   - date: string (required, YYYY-MM-DD)
+    //   - status: string (required, enum: Present, Absent, Late)
+    //
+    // Collection: exams
+    // Fields:
+    //   - title: string (required)
+    //   - subject: string (required)
+    //   - date: string (required, YYYY-MM-DD)
+    //   - time: string (optional)
+    //   - description: string (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidStudent(data) {
+      return hasRequiredFields(['name', 'rollNumber']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.rollNumber is string && data.rollNumber.size() > 0 && data.rollNumber.size() < 20 &&
+             (!('email' in data) || isValidEmail(data.email)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() < 20)) &&
+             (!('gender' in data) || (data.gender in ['Male', 'Female', 'Other']));
+    }
+
+    function isValidAttendance(data) {
+      return hasRequiredFields(['studentId', 'date', 'status']) &&
+             data.studentId is string &&
+             isValidDateString(data.date) &&
+             data.status in ['Present', 'Absent', 'Late'];
+    }
+
+    function isValidExam(data) {
+      return hasRequiredFields(['title', 'subject', 'date']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.subject is string && data.subject.size() > 0 && data.subject.size() < 100 &&
+             isValidDateString(data.date) &&
+             (!('time' in data) || (data.time is string && data.time.size() < 50)) &&
+             (!('description' in data) || (data.description is string && data.description.size() < 1000));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    match /students/{studentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidStudent(request.resource.data);
+      allow update: if isAuthenticated() && isValidStudent(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    match /attendance/{attendanceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidAttendance(request.resource.data);
+      allow update: if isAuthenticated() && isValidAttendance(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    match /exams/{examId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidExam(request.resource.data);
+      allow update: if isAuthenticated() && isValidExam(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+    
+    match /test/connection {
+      allow read: if true;
+    }
+  }
+}
